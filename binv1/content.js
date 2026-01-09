@@ -13,24 +13,133 @@
     var sb = document.createElement("div");
     sb.id = "binom-helper-sidebar";
 
+    // Кнопка-кружок в левом-низу для открытия/закрытия
+    var floater = document.createElement("div");
+    floater.id = "bh-sidebar-floater";
+    floater.style.position = "fixed";
+    floater.style.left = "18px";
+    floater.style.bottom = "32px";
+    floater.style.zIndex = "9999999";
+    floater.style.width = "54px";
+    floater.style.height = "54px";
+    floater.style.display = "flex";
+    floater.style.justifyContent = "center";
+    floater.style.alignItems = "center";
+    floater.style.background = "#3caf4c";
+    floater.style.borderRadius = "50%";
+    floater.style.boxShadow = "0 2px 18px #2c94384a";
+    floater.style.cursor = "pointer";
+    floater.style.transition = "background 0.19s";
+    // Стрелка как SVG
+    var arrow = document.createElement("span");
+    arrow.id = "bh-sidebar-arrow";
+    arrow.style.width = "30px";
+    arrow.style.height = "30px";
+    arrow.style.display = "flex";
+    arrow.style.justifyContent = "center";
+    arrow.style.alignItems = "center";
+    arrow.style.color = "#fff";
+    arrow.style.fontSize = "32px";
+    arrow.style.userSelect = "none";
+    floater.appendChild(arrow);
+    document.body.appendChild(floater);
+    // Default состояние: панель скрыта
+    var minimized = true;
+
+    function setArrowDir(opened) {
+        // SVG стрелка
+        // Влево
+        if (opened) {
+            arrow.innerHTML = '<svg width="30" height="30" viewBox="0 0 30 30" fill="none"><circle cx="15" cy="15" r="15" fill="none"/><path d="M18 5L10 15L18 25" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+            floater.title = "Скрыть расширение";
+        } else {
+            arrow.innerHTML = '<svg width="30" height="30" viewBox="0 0 30 30" fill="none"><circle cx="15" cy="15" r="15" fill="none"/><path d="M12 5L20 15L12 25" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+            floater.title = "Открыть расширение";
+        }
+    }
+
+    function updateSidebarMinimized() {
+        if (minimized) {
+            sb.style.display = "none";
+            document.body.classList.remove("bh-with-sidebar");
+        } else {
+            sb.style.display = "block";
+            updateLayoutShift(sb);
+        }
+        setArrowDir(!minimized);
+    }
+
+    // Клик по плавающей кнопке
+    floater.onclick = function () {
+        minimized = !minimized;
+        updateSidebarMinimized();
+    }
+
+    // В самом начале панели — меню управления
     sb.innerHTML =
-        '<div id="binom-helper-toggle" title="Показать/скрыть панель">BH</div>' +
+        '<div id="bh-ext-controls" style="display:flex;gap:9px;justify-content:center;margin-bottom:10px;">' +
+        '<button id="bh-ext-hide" style="padding:7px 18px;background:#3caf4c;color:#fff;font-size:16px;border:none;border-radius:8px;cursor:pointer;">Скрыть</button>' +
+        '<button id="bh-ext-unhide" style="padding:7px 18px;background:#399b43;color:#fff;font-size:16px;border:none;border-radius:8px;cursor:pointer;display:none;">Развернуть</button>' +
+        '</div>'+
         '<h3>Binom Helper</h3>' +
+        '<div id="bh-split-mode" style="display:flex;gap:8px;margin-bottom:10px;justify-content:center;">' +
+        '<button id="bh-mode-equal" class="bh-mode-btn bh-mode-active" title="Равный сплит - офферы без веса получат 100">=</button>' +
+        '<button id="bh-mode-weight" class="bh-mode-btn" title="С весами - искать веса в таске">⚖</button>' +
+        '</div>' +
         '<textarea id="binom-helper-task" placeholder="GEO отдельной строкой. Пример: 32315 | текст | 15"></textarea>' +
         '<button id="binom-helper-apply">Применить</button>' +
+        '<button id="binom-helper-check">Проверить 👁</button>' +
         '<div id="binom-helper-rules"></div>' +
         '<div id="binom-helper-missing"></div>' +
         '<div id="binom-helper-debug"></div>';
-
     document.body.appendChild(sb);
+    // Привязки меню управления внутри панели
+    sb.querySelector('#bh-ext-hide').onclick = function(){
+        minimized = true;
+        updateSidebarMinimized();
+        sb.querySelector('#bh-ext-hide').style.display = 'none';
+        sb.querySelector('#bh-ext-unhide').style.display = 'inline-block';
+    };
+    sb.querySelector('#bh-ext-unhide').onclick = function(){
+        minimized = false;
+        updateSidebarMinimized();
+        sb.querySelector('#bh-ext-hide').style.display = 'inline-block';
+        sb.querySelector('#bh-ext-unhide').style.display = 'none';
+    };
+    updateSidebarMinimized();
+    // Make sure textarea placeholder color is visible
+    setTimeout(function(){
+        var ta = document.getElementById('binom-helper-task');
+        if(ta) ta.style.setProperty('color', '#fff', 'important');
+    },200);
+
+    // Режим сплита: 'equal' (равный сплит) или 'weight' (с весами)
+    window.bhSplitMode = window.bhSplitMode || 'equal';
+    
+    // Обработчики кнопок режима
+    var btnEqual = document.getElementById('bh-mode-equal');
+    var btnWeight = document.getElementById('bh-mode-weight');
+    if (btnEqual && btnWeight) {
+        function setMode(mode) {
+            window.bhSplitMode = mode;
+            if (mode === 'equal') {
+                btnEqual.classList.add('bh-mode-active');
+                btnWeight.classList.remove('bh-mode-active');
+            } else {
+                btnWeight.classList.add('bh-mode-active');
+                btnEqual.classList.remove('bh-mode-active');
+            }
+        }
+        btnEqual.onclick = function() { setMode('equal'); };
+        btnWeight.onclick = function() { setMode('weight'); };
+        // Установить начальное состояние
+        setMode(window.bhSplitMode);
+    }
+
+    // Data: активированные/раскрытые правила (глобальная переменная)
+    window.bhActivatedRules = window.bhActivatedRules || new Set();
 
     // Тоггл панели
-    var toggle = document.getElementById("binom-helper-toggle");
-    toggle.addEventListener("click", function () {
-        sb.classList.toggle("bh-collapsed");
-        updateLayoutShift(sb);
-    });
-
     // Стартовый сдвиг макета
     updateLayoutShift(sb);
 
@@ -57,6 +166,132 @@
             }
         }
     });
+
+    // Проверка правил по кнопке
+    var checkBtn = document.getElementById("binom-helper-check");
+    if (checkBtn) {
+        checkBtn.onclick = function () {
+            var task = parseTask(document.getElementById("binom-helper-task").value||"");
+            if (!task || !task.geo) {
+                alert("Сначала введите таск и нажмите 'Применить'");
+                return;
+            }
+            var normalizedGeo = task.geo ? task.geo.toUpperCase() : null;
+            var rules = Array.prototype.slice.call(document.querySelectorAll("._rule-entry"));
+            var checkResults = [];
+            var firstScrollRow = null;
+            // снова ищем совпадающие правила (проверяем все, которые были активированы)
+            var matches = [];
+            rules.forEach(function (rule, idx) {
+                var name = getRuleName(rule);
+                if (!name) return;
+                if (ruleMatchesGeo(name, normalizedGeo)) {
+                    // Проверяем, было ли правило активировано или просто проверяем все найденные
+                    if (!window.bhActivatedRules || window.bhActivatedRules.has(name)) {
+                        matches.push({ idx: idx, name: name, ref: rule });
+                    }
+                }
+            });
+            
+            if (matches.length === 0) {
+                alert("Нет активированных правил для проверки. Сначала откройте правило, кликнув на него.");
+                return;
+            }
+            matches.forEach(function (m) {
+                clearOldHighlights();
+                var foundOffers = {};
+                var rows = m.ref.querySelectorAll("._of._row, [data-offer-id], tr, .smart-rot-offer-row, .offer-row, .bnm-offer-row, .bnm-rot-offer, .table tbody tr");
+                var taskOffers = task.offers || {};
+                var errors = 0, missing = 0, wrong = 0;
+                var missingList = [];
+                var firstProblemRow = null;
+
+                // Берём нижние дубли: сохраняем последнее вхождение оффера
+                var mapLast = {};
+                rows.forEach(function(row, idx){
+                    var txt = (row.innerText || "").trim();
+                    if (!txt) return;
+                    var idAttr = row.getAttribute("data-offer-id");
+                    var explicitId = txt.match(/-\s*(\d{3,9})\s*\|/);
+                    var idMatch = explicitId ? [explicitId[1]] : (idAttr ? [idAttr] : (txt.match(/\b\d{4,7}\b/) || txt.match(/\b\d{3,7}\b/)));
+                    if (!idMatch) return;
+                    var id = idMatch[0];
+                    var weightEl = row.querySelector("._weight-amount") || row.querySelector("._weight-wrapper");
+                    var currentWeight = null;
+                    if (weightEl) {
+                        var num = String(weightEl.textContent || "").replace(/→|\s+/g, "").match(/-?\d+/);
+                        currentWeight = num ? parseInt(num[0], 10) : null;
+                    }
+                    mapLast[id] = { row: row, currentWeight: currentWeight, idx: idx };
+                });
+
+                Object.keys(mapLast).forEach(function(id){
+                    var info = mapLast[id];
+                    var currentWeight = info.currentWeight;
+                    var desired = taskOffers[id];
+                    if (Object.prototype.hasOwnProperty.call(taskOffers, id)) {
+                        foundOffers[id] = true;
+                        if (currentWeight !== desired) {
+                            wrong++;
+                            if (!firstProblemRow || info.idx < firstProblemRow.__idx) {
+                                firstProblemRow = info.row;
+                                firstProblemRow.__idx = info.idx;
+                            }
+                        }
+                    } else {
+                        if (currentWeight && currentWeight !== 0) {
+                            errors++;
+                            if (!firstProblemRow || info.idx < firstProblemRow.__idx) {
+                                firstProblemRow = info.row;
+                                firstProblemRow.__idx = info.idx;
+                            }
+                        }
+                    }
+                });
+
+                // Вывести отчет о недостающих на странице офферах
+                missingList = Object.keys(taskOffers).filter(function (id) { return !foundOffers[id]; })
+                    .map(function (id) { return id + " → " + taskOffers[id]; });
+                missing = missingList.length;
+                // autoscroll к первой ошибочной строке для этого правила
+                if (!firstScrollRow && firstProblemRow) { setTimeout(()=>firstProblemRow.scrollIntoView({behavior:"smooth",block:"center"}), 150); firstScrollRow = true; }
+                checkResults.push({
+                    name: m.name,
+                    ok: errors + wrong + missing === 0,
+                    missingList,
+                    errors: errors + wrong + missing,
+                    ref: m.ref
+                });
+            });
+            // update кнопок
+            matches.forEach(function(m, idx){
+                var btn = document.getElementById('bh-rule-btn-' + m.idx);
+                var cr = checkResults[idx];
+                if (btn && cr) {
+                    if (cr.ok) { btn.classList.remove("bh-rule-btn-red"); btn.classList.add("bh-rule-btn-green"); }
+                    else { btn.classList.remove("bh-rule-btn-green"); btn.classList.add("bh-rule-btn-red"); }
+                }
+            });
+            // Формируем текст отчета
+            var repDiv = document.getElementById('bh-check-report');
+            var dbg = document.getElementById("binom-helper-debug");
+            var missingBox = document.getElementById("binom-helper-missing");
+            
+            // Очищаем все блоки при проверке
+            if (dbg) dbg.innerHTML = "";
+            if (missingBox) missingBox.innerHTML = "";
+            
+            if (repDiv) {
+                repDiv.innerHTML = checkResults.map(function(cr){
+                    if (cr.ok) return `<div style="color:#38b14b;font-size:18px;margin-bottom:6px;font-weight:bold;">${cr.name} <span style='font-size:15px;font-weight:400;'>(Верно)</span></div>`;
+                    let s = `<div style='color:#fa3535;font-size:18px;font-weight:bold;margin-bottom:2px;'>${cr.name}</div>`;
+                    if (cr.missingList.length > 0) s += `<div style='color:#fff;font-size:16px;margin-bottom:7px;'>Не стоит:<br>` + cr.missingList.map(v=>`<div style='margin-left:18px'>${v}</div>`).join('') + "</div>";
+                    else s += `<div style='color:#fff;font-size:16px;margin-bottom:7px;font-weight:500;'>Ошибки в весах или лишние офферы</div>`;
+                    return s;
+                }).join('');
+            }
+        };
+    }
 })();
 
 // Текущее активное правило (для повторного клика)
@@ -75,25 +310,64 @@ function parseTask(text) {
 
     var geo = null;
     var offers = {};
+    var geoCandidates = {}; // Для подсчета GEO из строк офферов
 
     for (var i = 0; i < lines.length; i++) {
         var ln = lines[i];
 
-        // GEO (две буквы, допускаем хвост из цифр, берём первые две буквы)
+        // GEO (две буквы, допускаем хвост из цифр) - сохраняем полностью, чтобы различать NO vs NO7
         if (/^[A-Z]{2}\d*$/.test(ln)) {
-            geo = ln.slice(0, 2).toUpperCase();
+            geo = ln.toUpperCase();
             continue;
         }
 
-        // Строки вида: 32315 | ... 15  (первая группа — id, последняя — вес)
-        var m = ln.match(/(\d+).*?(\d+)\s*$/);
-        if (m) {
-            var id = m[1];
-            var weight = parseInt(m[2], 10);
-            if (!isNaN(weight)) {
-                offers[id] = weight;
+        // Ищем GEO в строке оффера (паттерн: пробел/дефис + две заглавные буквы + пробел/конец/дефис/вертикальная черта)
+        var geoMatch = ln.match(/(?:^|\s|-)([A-Z]{2})(?:\s|$|-|\|)/);
+        if (geoMatch) {
+            var foundGeo = geoMatch[1].toUpperCase();
+            geoCandidates[foundGeo] = (geoCandidates[foundGeo] || 0) + 1;
+        }
+
+        // В режиме "равный сплит" не ищем вес, только ID оффера
+        if (window.bhSplitMode === 'equal') {
+            // Ищем ID оффера: "34457 |" или " - 34457 |" или "30649 |"
+            var idOnlyMatch = ln.match(/(?:^|-\s*)(\d{4,6})(?:\s*\||\s|$)/);
+            if (idOnlyMatch) {
+                var idOnly = idOnlyMatch[1];
+                // Проверяем, что это действительно ID оффера (не цена, не часть другого числа)
+                // Если строка содержит "|" после ID или ID в начале строки - это оффер
+                if (ln.indexOf(idOnly + ' |') !== -1 || ln.indexOf(' - ' + idOnly) !== -1 || /^\d{4,6}\s*\|/.test(ln)) {
+                    // Проверяем, что это не цена (€80, $100 и т.д.) - цена идет ПОСЛЕ ID
+                    var priceMatch = ln.match(/[€$]\s*\d+/);
+                    if (!priceMatch || ln.indexOf(idOnly) < ln.indexOf(priceMatch[0])) {
+                        offers[idOnly] = 100; // Равный сплит = 100
+                    }
+                }
+            }
+        } else {
+            // Режим "с весами": ищем офферы с явным весом: 32315 | ... 15  (первая группа — id, последняя — вес)
+            var m = ln.match(/(\d+).*?(\d+)\s*$/);
+            if (m) {
+                var id = m[1];
+                var weight = parseInt(m[2], 10);
+                if (!isNaN(weight)) {
+                    offers[id] = weight;
+                }
             }
         }
+    }
+
+    // Если GEO не найдено в отдельной строке, берем самое частое из строк офферов
+    if (!geo && Object.keys(geoCandidates).length > 0) {
+        var maxCount = 0;
+        var mostCommonGeo = null;
+        for (var g in geoCandidates) {
+            if (geoCandidates[g] > maxCount) {
+                maxCount = geoCandidates[g];
+                mostCommonGeo = g;
+            }
+        }
+        geo = mostCommonGeo;
     }
 
     var parsed = {
@@ -135,8 +409,7 @@ function renderRuleButtons(task) {
     rules.forEach(function (rule, idx) {
         var name = getRuleName(rule);
         if (!name) return;
-        var upper = name.toUpperCase();
-        if (upper.indexOf(normalizedGeo) !== -1) {
+        if (ruleMatchesGeo(name, normalizedGeo)) {
             matches.push({ idx: idx, name: name, ref: rule });
         }
     });
@@ -153,9 +426,19 @@ function renderRuleButtons(task) {
         btn.dataset.ruleIndex = m.idx;
         btn.addEventListener("click", function () {
             applyHighlightToRule(m.ref, task);
+            if (!window.bhActivatedRules) window.bhActivatedRules = new Set();
+            window.bhActivatedRules.add(m.name);
         });
+        btn.id = 'bh-rule-btn-' + m.idx;
         container.appendChild(btn);
     });
+
+    // Блок для отчёта проверки
+    var checkReport = document.createElement('div');
+    checkReport.id = 'bh-check-report';
+    checkReport.style.marginTop = '12px';
+    checkReport.style.fontSize = '16px';
+    container.appendChild(checkReport);
 }
 
 // Получить название правила
@@ -164,6 +447,31 @@ function getRuleName(rule) {
     var caption = rule.querySelector("._path._active ._caption-block span, ._caption-block._caption span, ._caption span");
     if (caption && caption.innerText) return caption.innerText.trim();
     return (rule.innerText || "").split("\n")[0].trim();
+}
+
+// Продвинутый матчинг правила по GEO с суффиксом/вариантами
+function ruleMatchesGeo(name, geo) {
+    if (!name || !geo) return false;
+    var upperName = String(name).toUpperCase();
+    var upperGeo = String(geo).toUpperCase();
+
+    // Синонимы GB/UK
+    if (upperGeo === "GB" || upperGeo === "UK") {
+        return /\b(GB|UK)\b/.test(upperName);
+    }
+
+    // GEO с цифрой (например NO7)
+    var geoParts = upperGeo.match(/^([A-Z]{2})(\d+)$/);
+    if (geoParts) {
+        var letters = geoParts[1];
+        var digits = geoParts[2];
+        var re = new RegExp("\\b" + letters + "\\s*" + digits + "\\b");
+        return re.test(upperName);
+    }
+
+    // Обычный GEO без цифр
+    var reSimple = new RegExp("\\b" + upperGeo + "\\b");
+    return reSimple.test(upperName);
 }
 
 // Подсветка только выбранного правила
@@ -204,57 +512,73 @@ function applyHighlightToRule(rule, task) {
     }
 
     var foundOffers = {};
-    var scrollTargets = [];
     var rowsScanned = 0;
     var matchedCount = 0;
     var zeroCount = 0;
     var wrongCount = 0;
+    var firstWrong = null, firstRow = null;
 
     var rows = rule.querySelectorAll("._of._row, [data-offer-id], tr, .smart-rot-offer-row, .offer-row, .bnm-offer-row, .bnm-rot-offer, .table tbody tr");
-    rows.forEach(function (row) {
+
+    // Сохраняем последнее (нижнее) вхождение каждого оффера
+    var mapLast = {};
+    rows.forEach(function (row, idx) {
         var txt = (row.innerText || "").trim();
         if (!txt) return;
         rowsScanned += 1;
+        if (!firstRow) firstRow = row;
 
         var idAttr = row.getAttribute("data-offer-id");
-        var idMatch = idAttr ? [idAttr] : (txt.match(/\b\d{4,7}\b/) || txt.match(/\b\d{3,7}\b/));
+        var explicitId = txt.match(/-\s*(\d{3,9})\s*\|/);
+        var idMatch = explicitId ? [explicitId[1]] : (idAttr ? [idAttr] : (txt.match(/\b\d{4,7}\b/) || txt.match(/\b\d{3,7}\b/)));
         if (!idMatch) return;
 
         var id = idMatch[0];
-        var desired = offers[id];
-
         var weightEl = row.querySelector("._weight-amount") || row.querySelector("._weight-wrapper");
         var currentWeight = null;
         if (weightEl) {
-            var num = String(weightEl.textContent || "").match(/-?\d+/);
+            var num = String(weightEl.textContent || "").replace(/→|\s+/g, "").match(/-?\d+/);
             currentWeight = num ? parseInt(num[0], 10) : null;
         }
+        mapLast[id] = { row: row, currentWeight: currentWeight, idx: idx };
+    });
+
+    Object.keys(mapLast).forEach(function (id) {
+        var info = mapLast[id];
+        var row = info.row;
+        var currentWeight = info.currentWeight;
+        var desired = offers[id];
 
         if (Object.prototype.hasOwnProperty.call(offers, id)) {
             foundOffers[id] = true;
-
-            if (currentWeight !== null && currentWeight !== desired) {
-                row.classList.add("bh-highlight-wrong");
-                wrongCount += 1;
+            if (currentWeight === desired) {
+                row.classList.add("bh-highlight-ok");
             } else {
-                row.classList.add("bh-highlight-weight");
+                row.classList.add("bh-highlight-wrong");
+                var badge = document.createElement("span");
+                badge.className = "bh-badge bh-badge-weight bh-badge-right";
+                badge.textContent = String(desired);
+                row.appendChild(badge);
+                wrongCount += 1;
+                if (!firstWrong || info.idx < firstWrong.__idx) {
+                    firstWrong = row;
+                    firstWrong.__idx = info.idx;
+                }
             }
-
-            var weightSpan = document.createElement("span");
-            weightSpan.className = "bh-badge bh-badge-weight";
-            weightSpan.textContent = "→ " + desired;
-            row.appendChild(weightSpan);
-
-            scrollTargets.push(row);
             matchedCount += 1;
         } else {
-            row.classList.add("bh-highlight-zero");
-
-            var zeroSpan = document.createElement("span");
-            zeroSpan.className = "bh-badge bh-badge-zero";
-            zeroSpan.textContent = "→ 0";
-            row.appendChild(zeroSpan);
-            zeroCount += 1;
+            if (currentWeight && currentWeight !== 0) {
+                row.classList.add("bh-highlight-not-needed");
+                var badgeZ = document.createElement("span");
+                badgeZ.className = "bh-badge bh-badge-zero bh-badge-right";
+                badgeZ.textContent = "0";
+                row.appendChild(badgeZ);
+                zeroCount += 1;
+                if (!firstWrong || info.idx < firstWrong.__idx) {
+                    firstWrong = row;
+                    firstWrong.__idx = info.idx;
+                }
+            }
         }
     });
 
@@ -265,13 +589,12 @@ function applyHighlightToRule(rule, task) {
     var missingBox = document.getElementById("binom-helper-missing");
     if (missingBox) {
         if (missingIds.length > 0) {
-            missingBox.innerHTML =
-                "<b>Добавить офферы:</b><br>" +
+            missingBox.innerHTML = '<div class="bh-missing-important">Отсутствуют на странице (добавить):<br>' +
                 missingIds.map(function (id) {
                     return id + " → " + offers[id];
-                }).join("<br>");
+                }).join("<br>") + '</div>';
         } else {
-            missingBox.innerHTML = "<i>Все офферы найдены в выбранном правиле</i>";
+            missingBox.innerHTML = "";
         }
     }
 
@@ -280,29 +603,14 @@ function applyHighlightToRule(rule, task) {
         dbg.innerHTML =
             "<b>Правило:</b> " + (getRuleName(rule) || "—") + "<br>" +
             "<b>GEO:</b> " + (normalizedGeo || "—") + "<br>" +
-            "<b>Строк просмотрено:</b> " + rowsScanned + "<br>" +
-            "<b>Офферы из таска найдены:</b> " + matchedCount + "<br>" +
-            "<b>Подсвечено под 0:</b> " + zeroCount + "<br>" +
             "<b>Добавить (нет на странице):</b> " + missingIds.length + "<br>" +
             "<b>Неверный вес:</b> " + wrongCount;
     }
 
-    if (scrollTargets.length > 0) {
-        setTimeout(function () {
-            scrollTargets.forEach(function (el, index) {
-                setTimeout(function () {
-                    try {
-                        el.scrollIntoView({
-                            behavior: "smooth",
-                            block: "center"
-                        });
-                    } catch (e) {
-                        el.scrollIntoView(true);
-                    }
-                }, index * 300);
-            });
-        }, 300);
-    }
+    setTimeout(function(){
+        if (firstWrong) firstWrong.scrollIntoView({behavior:"smooth",block:"center"});
+        else if (firstRow) firstRow.scrollIntoView({behavior:"smooth",block:"center"});
+    },180);
 }
 
 // Сброс предыдущих подсветок (если таск меняется)
@@ -364,5 +672,47 @@ function updateStatus(msg) {
             }
         }, 1500);
     }
+}
+
+// Проверочный хелпер
+function checkRuleAccuracy(rule, task) {
+    // Аналог applyHighlightToRule, но счётчик — не меняет DOM!
+    if (!rule || !task) return { errors: 1, missing: 1, ok: 0 };
+    var geo = task.geo ? task.geo.toUpperCase() : null;
+    var offers = task.offers || {};
+    var normalizedGeo = geo;
+    var foundOffers = {};
+    var rows = rule.querySelectorAll("._of._row, [data-offer-id], tr, .smart-rot-offer-row, .offer-row, .bnm-offer-row, .bnm-rot-offer, .table tbody tr");
+    var wrongCount = 0;
+    var zeroCount = 0;
+    rows.forEach(function(row){
+        var txt = (row.innerText || "").trim();
+        if (!txt) return;
+        var idAttr = row.getAttribute("data-offer-id");
+        var explicitId = txt.match(/-\s*(\d{3,9})\s*\|/);
+        var idMatch = explicitId ? [explicitId[1]] : (idAttr ? [idAttr] : (txt.match(/\b\d{4,7}\b/) || txt.match(/\b\d{3,7}\b/)));
+        if (!idMatch) return;
+        var id = idMatch[0];
+        // Пропускаем дубликаты одного и того же оффера (учитываем только первое вхождение)
+        if (seenOffers.has(id)) {
+            return;
+        }
+        seenOffers.add(id);
+        var desired = offers[id];
+        var weightEl = row.querySelector("._weight-amount") || row.querySelector("._weight-wrapper");
+        var currentWeight = null;
+        if (weightEl) {
+            var num = String(weightEl.textContent || "").replace(/→|\s+/g, "").match(/-?\d+/);
+            currentWeight = num ? parseInt(num[0], 10) : null;
+        }
+        if (Object.prototype.hasOwnProperty.call(offers, id)) {
+            foundOffers[id] = true;
+            if (currentWeight !== desired) wrongCount++;
+        } else {
+            if (currentWeight && currentWeight !== 0) zeroCount++;
+        }
+    });
+    var missing = Object.keys(offers).filter(function (id) { return !foundOffers[id]; }).length;
+    return { errors: wrongCount+zeroCount, missing, ok: rows.length - wrongCount - zeroCount };
 }
 
